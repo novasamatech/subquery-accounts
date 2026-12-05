@@ -116,7 +116,7 @@ async function main() {
     options: {
       block: { type: "string" }, hash: { type: "string" }, snapshot: { type: "string" },
       save: { type: "string" }, report: { type: "string" }, fixture: { type: "string" }, "api-root": { type: "string" },
-      "metadata-fixture": { type: "string" },
+      "metadata-fixture": { type: "string" }, pallets: { type: "string" },
       "known-types-root": { type: "string" },
       "project-root": { type: "string", default: process.env.PROJECT_ROOT || path.resolve(__dirname, "../..") },
       extrinsic: { type: "string" }, compare: { type: "boolean" },
@@ -134,6 +134,7 @@ async function main() {
     console.log("  --known-types-root=DIR  Change only @polkadot/types-known, keeping the selected decoder");
     console.log("  --report=FILE        Save versions, input fingerprints and decode results as JSON (no overwrite)");
     console.log("  --fixture=FILE       Reduce v16 metadata to indexer calls/events; requires --extrinsic=N (no overwrite)");
+    console.log("  --pallets=A,B        With --fixture: also retain these pallets whole, e.g. a call's pallet without events");
     console.log("  --metadata-fixture=FILE  Export real reduced metadata without requiring a target transaction");
     console.log("  --sandbox            Load built chain types through the SubQuery VM (SUBQL_ROOT defaults to /)");
     console.log("  --project-root=DIR   Built project directory (default: repository root)");
@@ -151,6 +152,9 @@ async function main() {
   }
   if (values.compare && values["no-types"]) throw new Error("--compare and --no-types are mutually exclusive");
   if (values.fixture && values.extrinsic === undefined) throw new Error("--fixture requires --extrinsic=N");
+  if (values.pallets !== undefined && (!values.fixture || !/^[A-Za-z]\w*(,[A-Za-z]\w*)*$/.test(values.pallets))) {
+    throw new Error("--pallets requires --fixture and a comma-separated list of pallet names");
+  }
   for (const key of ["hash", "snapshot", "save", "report", "fixture", "metadata-fixture", "api-root", "known-types-root", "project-root"]) {
     if (values[key] !== undefined && values[key].trim() === "") throw new Error(`--${key} cannot be empty`);
   }
@@ -178,7 +182,8 @@ async function main() {
     throw new Error("Snapshot/RPC genesis does not match the manifest chainId (older snapshots lack it; capture again)");
   }
   if (values.save) fs.writeFileSync(values.save, JSON.stringify(snapshot) + "\n", { mode: 0o600, flag: "wx" });
-  if (values.fixture) fs.writeFileSync(values.fixture, JSON.stringify(createIndexerFixture(snapshot, Number(values.extrinsic), deps), null, 2) + "\n", { mode: 0o600, flag: "wx" });
+  if (values.fixture) fs.writeFileSync(values.fixture, JSON.stringify(createIndexerFixture(snapshot, Number(values.extrinsic), deps,
+    { pallets: values.pallets?.split(",") }), null, 2) + "\n", { mode: 0o600, flag: "wx" });
   if (values["metadata-fixture"]) fs.writeFileSync(values["metadata-fixture"], JSON.stringify(createMetadataFixture(snapshot, deps), null, 2) + "\n", { mode: 0o600, flag: "wx" });
   const height = Number.parseInt(snapshot.raw.block.header.number, 16);
   const metadataVersion = new deps.Metadata(new deps.TypeRegistry(), snapshot.metadata).version;

@@ -15,7 +15,8 @@
 5. Reproduce in the actual SubQuery runtime before accepting the fix. A standalone ApiPromise or a
    build-container test does not exercise the chainTypes/mapping VM boundary.
 
-Known cases: [v5 Mortal era on any network](asset-hub-v5.md), [runtime/fee asset compatibility](runtime-compatibility.md).
+Known cases: [v5 Mortal era on any network](asset-hub-v5.md), [runtime/fee asset compatibility](runtime-compatibility.md),
+[`findMetaCall` `[0, 0]` on a zero-signature signed v4 extrinsic](runtime-compatibility.md#14-zero-signature-signed-v4-extrinsics).
 
 ## Full Indexer Replay
 

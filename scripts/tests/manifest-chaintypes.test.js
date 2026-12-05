@@ -8,7 +8,9 @@ const { NETWORKS } = require("./helpers/network-cases");
 
 const deps = { ...runtime("@polkadot/types"), ...runtime("@polkadot/types-known") };
 // Real pipeline-1 transactions: any runtime may advertise such a pipeline in a later upgrade.
-const incidents = ["polkadot-ah-general-extrinsic", "polkadot-people-general-extrinsic"].map(name => {
+// The Hydration signed-v4 transaction with an all-zero signature, decoded with its own metadata
+// through every bundle: each must register the signed-bit v4 signature.
+const incidents = ["polkadot-ah-general-extrinsic", "polkadot-people-general-extrinsic", "hydradx-zero-signature-17730305"].map(name => {
   const fixture = require(`./fixtures/${name}.json`);
   return { name, fixture, snapshot: { chain: fixture.source.chain, metadata: fixture.metadata,
     runtimeVersion: { specName: fixture.source.specName || "statemint", specVersion: fixture.source.specVersion } } };
@@ -21,7 +23,7 @@ test("the repository has manifests and every network with captured metadata is o
 });
 
 for (const slug of slugs) {
-  test(`project-${slug}.yaml: chain types decode real General-v5 pipeline-1 transactions in the VM`, () => {
+  test(`project-${slug}.yaml: chain types decode the real General-v5 and zero-signature v4 incidents in the VM`, () => {
     const file = loadManifest(slug).network.chaintypes?.file;
     assert.ok(file, "Every manifest must register chain types built with withMetadataExtrinsic");
     const types = loadChainTypes(projectRoot, path.parse(file).name, true);

@@ -74,6 +74,9 @@ bash scripts/podman/run.sh debug-asset-hub-block.js polkadot \
 - `--fixture=FILE --extrinsic=N` exports one raw transaction plus reduced v16 metadata for
   indexer call/event tests. SCALE IDs and variant indices are retained. Unsupported metadata
   versions or missing required pallets/calls fail explicitly; the file is mode 0600, no overwrite.
+- `--pallets=A,B` (with `--fixture`) also retains these runtime pallets whole, for a call whose pallet is
+  not an indexer pallet and emits no event (e.g. Hydration `EVM`, `Dispatcher`). The names are recorded in
+  `source.retainedPallets`; a name absent from the runtime fails.
 - `--metadata-fixture=FILE` exports reduced real metadata with chain/block/hash provenance,
   without requiring or inventing a transaction. It has the same version, permission and overwrite checks.
 - `SUBQL_ROOT` identifies the runtime installation used for the VM loader; default `/`.

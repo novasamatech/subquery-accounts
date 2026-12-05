@@ -20,7 +20,7 @@ duplicating them in the agent entry point or Makefile.
 - [Failing block](runbooks/block-failure.md): first triage, workspace/image replay, RPC comparison.
 - [General-v5 decoding](runbooks/asset-hub-v5.md): Asset Hub and People Mortal era incidents, all-network fix and recovery.
 - [Handler failures](runbooks/handlers.md): missing operations, proxy derivation, data issues and crypto integrity.
-- [Runtime compatibility](runbooks/runtime-compatibility.md): dependency, sandbox and historical fee-asset issues.
+- [Runtime compatibility](runbooks/runtime-compatibility.md): dependency, sandbox, historical fee-asset and zero-signature v4 issues.
 - [Kusama multisig history](runbooks/kusama-multisig.md): event formats and migration evidence.
 - [STG/PROD comparison](runbooks/stg-prod.md): read-only GraphQL diff, exclusions, cache and verdicts.
 - [Database wipe](runbooks/database-wipe.md): explicitly approved single-network deletion and checkpoint reset.
