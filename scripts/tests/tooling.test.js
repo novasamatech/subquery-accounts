@@ -29,6 +29,8 @@ test("single-block CLI rejects invalid selectors before contacting RPC", () => {
     ["polkadot", "--block=1", "--fixture=/out/fixture.json"],
     ["polkadot", "--block=1", "--extrinsic=2", "--fixture="],
     ["polkadot", "--block=1", "--metadata-fixture="],
+    ["polkadot", "--block=1", "--pallets=EVM"],
+    ["polkadot", "--block=1", "--extrinsic=2", "--fixture=/out/fixture.json", "--pallets=EVM,"],
     ["polkadot", "--finalized", "--block=1"],
     ["unknown", "--block=1"],
     ["project-unknown.yaml", "--block=1"],
@@ -241,6 +243,34 @@ test("event fixture export preserves raw records, MetaTx calls and their event m
       { encoding: "utf8", timeout: 10000 });
     assert.equal(missing.status, 2);
     assert.match(missing.stderr, /Snapshot has no events/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("fixture export retains named call pallets whole and rejects unknown ones", () => {
+  const hydra = require("./fixtures/hydradx-zero-signature-17730305.json");
+  const { dependencies, createRegistry } = require("../lib/decoder");
+  const { source } = hydra;
+  const raw = { formatVersion: 1, chain: source.chain, genesisHash: source.genesisHash, hash: source.hash,
+    runtimeVersion: { specName: source.specName, specVersion: source.specVersion }, metadata: hydra.metadata,
+    raw: { block: { header: { number: "0x" + source.block.toString(16), parentHash: source.parentHash },
+      extrinsics: [hydra.extrinsic, hydra.extrinsic, hydra.extrinsic] } } };
+  raw.events = createRegistry(raw, {}, dependencies()).createType("Vec<EventRecord>", hydra.events).toHex();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pallet-fixture-"));
+  try {
+    const input = path.join(dir, "snapshot.json");
+    fs.writeFileSync(input, JSON.stringify(raw));
+    const run = (output, pallets) => spawnSync(process.execPath, [diagnostic, "project-hydradx.yaml", `--snapshot=${input}`,
+      "--extrinsic=2", `--fixture=${path.join(dir, output)}`, `--pallets=${pallets}`, "--events", "--no-types"],
+    { encoding: "utf8", timeout: 10000 });
+    // The stock codec cannot decode this transaction; the raw export still succeeds.
+    assert.equal(run("fixture.json", "EVM").status, 1);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "fixture.json"))), hydra, "Reduction is idempotent");
+    const missing = run("missing.json", "EVM,NoSuchPallet");
+    assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /Missing fixture pallet: NoSuchPallet/);
+    assert.equal(fs.existsSync(path.join(dir, "missing.json")), false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

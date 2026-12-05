@@ -21,6 +21,7 @@ across Substrate networks. PostgreSQL stores the entities; GraphQL exposes them.
 | `GeneralExtrinsic` / `Mortal era` error on any network | [v5 decode incidents](doc/runbooks/asset-hub-v5.md) |
 | Missing operations, wrong proxies or derived accounts | [Handler/data failures](doc/runbooks/handlers.md) |
 | Dependency upgrade, sandbox bytes, fee-asset decode failure | [Runtime compatibility](doc/runbooks/runtime-compatibility.md) |
+| `findMetaCall ... [0, 0]` on a signed v4 extrinsic with a zero signature | [Zero-signature v4](doc/runbooks/runtime-compatibility.md#14-zero-signature-signed-v4-extrinsics) |
 | Old Kusama utility-era multisig behavior | [Kusama history](doc/runbooks/kusama-multisig.md) |
 | Compare staging and production entities | [STG/PROD comparison](doc/runbooks/stg-prod.md) |
 | Explicitly approved single-network reindex | [Database wipe runbook](doc/runbooks/database-wipe.md) |
