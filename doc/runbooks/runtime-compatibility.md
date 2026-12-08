@@ -222,4 +222,66 @@ The outer `{parents, interior}` shape alone does not establish SCALE compatibili
 
 **Prevention:** When modifying Asset Hub chaintypes, always verify boundaries with `scripts/diagnostics/scan-signed-extensions.js` before deploying. Never assume Polkadot/Kusama/Westend have the same transition points — each network upgraded independently.
 
+For `findMetaCall` with index `[0, 0]` on a signed v4 extrinsic whose signature is all zero, see
+[section 17](#17-zero-signature-signed-v4-extrinsics); the `NovaAssetId`/`MultiLocation` spec-range overrides are not the cause.
 For v5 `GeneralExtrinsic` / `Mortal era` failures, use the [separate v5 runbook](asset-hub-v5.md). For any dependency upgrade, compare the same raw snapshot with both versions and verify in the runtime image, not only the build container.
+
+---
+
+### 17. Zero-Signature Signed v4 Extrinsics
+
+**Symptoms:**
+- `createType(ExtrinsicV4):: createType(Call):: findMetaCall: Unable to find Call with index [0, 0]/[0,0]`
+  while fetching a block; the indexer exits and restarts at the same block.
+- The failing extrinsic starts with version byte `0x84` (signed v4), and the `--compare` diagnostic shows
+  the stock decoder failing on that extrinsic only. Its signature bytes are all zero.
+
+**Incident (2026-12-05):** Hydration block `17730305`, hash
+`0xdeec988524a17335e83688e469faddbec87ede0c523175c09e548b50523a5f59`, parent runtime `hydradx 462`,
+extrinsic `2`. Signer `0x00…0080` (AccountId32), `MultiSignature::Ed25519` with 64 zero bytes, immortal era,
+nonce `5`, tip `0`, `CheckMetadataHash` mode `0`, call `evm.call`. The chain accepted it: the account paid the
+fee (`TransactionFeePaid`) and the call failed (`ExtrinsicFailed`). A scan up to block `17806442` found two
+more from the same signer: `17730801-2` (`dispatcher.dispatchWithExtraGas`, nonce `6`, failed) and
+`17731049-4` (`utility.batchAll` of `evm.withdraw` and `currencies.transfer`, nonce `7`, succeeded).
+
+**Root cause:** `GenericExtrinsicSignatureV4` in polkadot-js decodes the signer, signature and extensions
+because the version byte's signed bit is set, but its `isSigned` getter returns `!signature.isEmpty`, and
+`encodedLength` is `0` when that is false. With an all-zero signature, `GenericExtrinsicV4` therefore reads
+the call from the first bytes after the version byte: the `MultiAddress::Id` tag and the signer's leading
+zeros, `[0, 0]`. The same logic is in the image's 16.5.x, in the latest published 17.0.2 and on upstream
+master, so a dependency or SubQuery runtime upgrade does not fix it.
+
+**Fix:** `SignedBitExtrinsicSignatureV4` in `chainTypes/metadataExtrinsic.ts`, registered as
+`ExtrinsicSignatureV4` by `withMetadataExtrinsic`, so every manifest uses it. It creates the stock
+signature from the registry and, only when the extrinsic's signed bit is set and the stock instance reports
+unsigned, sets `isSigned` to `true` on that instance. The signature's stock `encodedLength` and `toU8a`
+read that property, as do `GenericExtrinsic.isSigned` (`inner.signature.isSigned`) and `GenericExtrinsic.version`
+(which rebuilds the `0x84` byte the hash covers), so the call, bytes, hash and signer are those of the chain.
+Every other signature (unsigned v4, signed v4 with a non-zero signature, v5) is the stock instance unchanged.
+The constructor returns an already decoded signature as is: the `ExtrinsicV4` struct re-wraps it without
+options, and a stock copy would lose the property.
+
+**Indexed data:** the transaction is a real signed transaction and is indexed as one, with the signer
+`0x00…0080` as its origin. Its calls are not multisig/proxy calls: the successful `utility.batchAll` passes
+the manifest filter and the visitor, and writes no entity.
+
+**Verification:** `scripts/tests/hydradx-zero-signature.test.js` decodes the three real transactions and a
+real ordinary signed v4 `bonds.redeem` of the same runtime (fixtures `scripts/tests/fixtures/hydradx-*.json`,
+exported with `debug-asset-hub-block.js --fixture --events --pallets=...`), directly and through the SubQuery VM
+bundle. It pins the stock failure, the signed origin, the exact bytes and hash, and that every other v4 extrinsic
+decodes exactly as stock. `manifest-chaintypes.test.js` decodes `17730305-2` through every manifest's bundle.
+
+~~~bash
+make podman-build && make podman-test-offline
+bash scripts/podman/run.sh debug-asset-hub-block.js project-hydradx.yaml --block=17730305 \
+  --sandbox --compare --events --calls --save=/out/hydradx-17730305.json
+~~~
+
+**Removal condition:** remove the class and its registration only when a published SubQuery runtime's
+stock codec decodes the three incident transactions with the asserted signed origin, bytes and hash. The
+stock-failure test fails first when that happens; replace it with the stock decode, then remove the
+registration, and the copy in subquery-history (`chainTypes/signedBitExtrinsicSignature.ts`, registered
+for Hydration by `chainTypes/hydraChaintypes.ts`).
+
+**Recovery:** deploy the corrected image through the normal authorized release and resume the existing
+checkpoint. Neither a block skip nor a database wipe is needed.

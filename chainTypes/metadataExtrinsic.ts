@@ -1,5 +1,6 @@
 import type { Enum, Struct } from "@polkadot/types-codec";
 import type { GenericExtrinsic } from "@polkadot/types/extrinsic/Extrinsic";
+import type { GenericExtrinsicSignatureV4 } from "@polkadot/types/extrinsic/v4/ExtrinsicSignature";
 import type { CodecClass, Registry, RegisteredTypes } from "@polkadot/types/types";
 
 const EXTRINSIC_VERSION_V5 = 5;
@@ -93,14 +94,36 @@ export const MetadataExtrinsic = class {
 } as unknown as CodecClass;
 
 /**
- * Register metadata-driven General-v5 decoding for each manifest's chain types.
+ * Stock v4 signature whose `isSigned` follows the version byte's signed bit.
+ * polkadot-js (16.5.x through 17.0.2 and master) derives `isSigned` from a non-empty signature, so a signed
+ * extrinsic with an all-zero signature gets a zero encoded length and its call is read from the signer bytes.
+ * Every reader of `isSigned` (encodedLength, toU8a, Extrinsic.version, hence the hash) then sees the chain's bytes.
+ * Removal condition: doc/runbooks/runtime-compatibility.md section 17. Keep in sync with
+ * subquery-history chainTypes/signedBitExtrinsicSignature.ts.
+ */
+export const SignedBitExtrinsicSignatureV4 = class {
+  constructor(registry: Registry, value?: unknown, options?: { isSigned?: boolean }) {
+    const Signature = registry.createClassUnsafe<GenericExtrinsicSignatureV4>("GenericExtrinsicSignatureV4");
+    // ExtrinsicV4's Struct re-wraps the decoded signature without options.
+    if (value instanceof Signature) return value;
+    const signature = new Signature(registry, value as Uint8Array, options);
+    if (options?.isSigned && !signature.isSigned) Object.defineProperty(signature, "isSigned", { value: true });
+    return signature;
+  }
+} as unknown as CodecClass;
+
+/**
+ * Register the shared extrinsic decoding overrides for each manifest's chain types:
+ * metadata-driven General-v5 decoding and the v4 signed-bit signature.
  * @param chainTypes Existing network types, bundles and signed-extension overrides.
- * @returns A new configuration with the General-v5 codecs; v4 and bare v5 use the stock codec.
- * Codec registration takes precedence over existing Extrinsic/GeneralExtrinsic types.
+ * @returns A new configuration with the General-v5 codecs and the v4 signed-bit signature;
+ * other v4 extrinsics and bare v5 use the stock codec.
+ * Codec registration takes precedence over existing Extrinsic/GeneralExtrinsic/ExtrinsicSignatureV4 types.
  */
 export function withMetadataExtrinsic(chainTypes: RegisteredTypes): RegisteredTypes {
   return {
     ...chainTypes,
-    types: { ...chainTypes.types, Extrinsic: MetadataExtrinsic, GeneralExtrinsic: MetadataGeneralExtrinsic },
+    types: { ...chainTypes.types, Extrinsic: MetadataExtrinsic, GeneralExtrinsic: MetadataGeneralExtrinsic,
+      ExtrinsicSignatureV4: SignedBitExtrinsicSignatureV4 },
   };
 }

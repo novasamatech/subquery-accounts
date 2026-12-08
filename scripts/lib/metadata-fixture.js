@@ -99,10 +99,20 @@ function createMetadataFixture(snapshot, deps) {
   };
 }
 
-function createIndexerFixture(snapshot, index, deps) {
+/**
+ * Export one raw transaction, its events and the metadata needed to decode them.
+ * @param {object} snapshot Raw-block snapshot from debug-asset-hub-block.js.
+ * @param {number} index Extrinsic index in the block.
+ * @param {object} deps The selected decoder's TypeRegistry and Metadata.
+ * @param {{pallets?: string[]}} [options] Pallets to retain whole, e.g. the call's own pallet when
+ * it emits no event and is not an indexer pallet. A name absent from the runtime fails.
+ * @returns {object} Fixture with provenance, raw extrinsic, its hash, raw event records and reduced metadata.
+ */
+function createIndexerFixture(snapshot, index, deps, { pallets = [] } = {}) {
   const extrinsic = snapshot.raw.block.extrinsics[index];
   if (extrinsic === undefined) throw new Error(`Extrinsic index ${index} is outside this block`);
   const selection = fixtureSelection(snapshot, deps);
+  for (const name of pallets) selection[name] = {};
   let events;
   if (snapshot.events) {
     const { createRegistry } = require("./decoder");
@@ -121,7 +131,8 @@ function createIndexerFixture(snapshot, index, deps) {
     source: { chain: snapshot.chain, genesisHash: snapshot.genesisHash, block: Number(snapshot.raw.block.header.number), hash: snapshot.hash,
       parentHash: snapshot.raw.block.header.parentHash, specName: snapshot.runtimeVersion.specName,
       specVersion: snapshot.runtimeVersion.specVersion, extrinsicIndex: index,
-      note: "Metadata reduced to indexer calls/events and transaction extensions; SCALE type IDs and variant indices preserved. Regenerate with debug-asset-hub-block.js --fixture." },
+      ...(pallets.length ? { retainedPallets: pallets } : {}),
+      note: `Metadata reduced to indexer calls/events${pallets.length ? ", the retained pallets" : ""} and transaction extensions; SCALE type IDs and variant indices preserved. Regenerate with debug-asset-hub-block.js --fixture.` },
     extrinsic,
     extrinsicHash: new deps.TypeRegistry().hash(Buffer.from(extrinsic.slice(2), "hex")).toHex(),
     ...(events ? { events } : {}),

@@ -42,6 +42,9 @@ stock defaults when a pipeline lacks the named extension (e.g. `ChargeTransactio
 `ChargeAssetTxPayment`). v4 and bare v5 delegate to the stock codec; General-v5 without signed
 verification does not acquire an invented signer. The historical Asset Hub `NovaAssetId` ranges remain unchanged.
 
+`withMetadataExtrinsic` also registers `SignedBitExtrinsicSignatureV4`, so a signed v4 extrinsic with an all-zero
+signature stays signed ([runtime compatibility section 17](../runbooks/runtime-compatibility.md#17-zero-signature-signed-v4-extrinsics)).
+
 The [network regression matrix](../../scripts/tests/asset-hub-networks.test.js) uses real v16 metadata of
 15 indexed networks (`scripts/tests/helpers/network-cases.js`). Polkadot Asset Hub and
 Polkadot People advertise a native pipeline 1 and have real incident transactions; every other network
