@@ -93,16 +93,14 @@ export const MetadataExtrinsic = class {
   }
 } as unknown as CodecClass;
 
-// polkadot-js 16.5.x decodes a v4 signature when the version byte's signed bit is
-// set, but then reports `isSigned` (and a zero encoded length) from whether the
-// signature bytes are empty. An accepted signed extrinsic with an all-zero
-// signature (Hydration 17730305-2) thus loses its signature length, and the
-// call is read from the signer: `findMetaCall: Unable to find Call with index`.
-// Keep the signed bit as the source of truth by overriding `isSigned` on the stock
-// instance. Its encodedLength and toU8a read it, and so do GenericExtrinsic.isSigned
-// (inner.signature.isSigned) and GenericExtrinsic.version, which rebuilds the 0x84
-// byte the hash covers. Every other signature is the stock instance unchanged.
-// Copied to subquery-history.
+/**
+ * Stock v4 signature whose `isSigned` follows the version byte's signed bit.
+ * polkadot-js (16.5.x through 17.0.2 and master) derives `isSigned` from a non-empty signature, so a signed
+ * extrinsic with an all-zero signature gets a zero encoded length and its call is read from the signer bytes.
+ * Every reader of `isSigned` (encodedLength, toU8a, Extrinsic.version, hence the hash) then sees the chain's bytes.
+ * Removal condition: doc/runbooks/runtime-compatibility.md section 17. Keep in sync with
+ * subquery-history chainTypes/signedBitExtrinsicSignature.ts.
+ */
 export const SignedBitExtrinsicSignatureV4 = class {
   constructor(registry: Registry, value?: unknown, options?: { isSigned?: boolean }) {
     const Signature = registry.createClassUnsafe<GenericExtrinsicSignatureV4>("GenericExtrinsicSignatureV4");

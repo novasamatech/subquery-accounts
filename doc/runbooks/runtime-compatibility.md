@@ -223,12 +223,12 @@ The outer `{parents, interior}` shape alone does not establish SCALE compatibili
 **Prevention:** When modifying Asset Hub chaintypes, always verify boundaries with `scripts/diagnostics/scan-signed-extensions.js` before deploying. Never assume Polkadot/Kusama/Westend have the same transition points — each network upgraded independently.
 
 For `findMetaCall` with index `[0, 0]` on a signed v4 extrinsic whose signature is all zero, see
-[section 14](#14-zero-signature-signed-v4-extrinsics); the `NovaAssetId`/`MultiLocation` spec-range overrides are not the cause.
+[section 17](#17-zero-signature-signed-v4-extrinsics); the `NovaAssetId`/`MultiLocation` spec-range overrides are not the cause.
 For v5 `GeneralExtrinsic` / `Mortal era` failures, use the [separate v5 runbook](asset-hub-v5.md). For any dependency upgrade, compare the same raw snapshot with both versions and verify in the runtime image, not only the build container.
 
 ---
 
-### 14. Zero-Signature Signed v4 Extrinsics
+### 17. Zero-Signature Signed v4 Extrinsics
 
 **Symptoms:**
 - `createType(ExtrinsicV4):: createType(Call):: findMetaCall: Unable to find Call with index [0, 0]/[0,0]`
@@ -265,16 +265,11 @@ options, and a stock copy would lose the property.
 `0x00…0080` as its origin. Its calls are not multisig/proxy calls: the successful `utility.batchAll` passes
 the manifest filter and the visitor, and writes no entity.
 
-**Verification:** `scripts/tests/hydradx-zero-signature.test.js` uses the three real transactions with their
-event records (`scripts/tests/fixtures/hydradx-zero-signature-<block>.json`) and a real signed v4
-`bonds.redeem` of the same runtime (`hydradx-signed-v4-17731049.json`), all exported with
-`debug-asset-hub-block.js --fixture --events --pallets=...` from reduced spec-462 metadata v16. It asserts the
-stock `findMetaCall` error, then, directly and through the SubQuery VM bundle of `project-hydradx.yaml`:
-call, signed origin, zero Ed25519 signature, nonce, immortal era, tip, mode, exact bytes, clone round trip and
-`hash == blake2_256(raw)`; the fee payer in `TransactionFeePaid` equals the signer; unsigned v4 and the
-ordinary signed transaction decode exactly as with the stock codec; a block body keeps item boundaries;
-the real records pass the manifest filters with zero store writes. `manifest-chaintypes.test.js` decodes
-`17730305-2` through every manifest's bundle, so a bundle without the registration fails the offline suite.
+**Verification:** `scripts/tests/hydradx-zero-signature.test.js` decodes the three real transactions and a
+real ordinary signed v4 `bonds.redeem` of the same runtime (fixtures `scripts/tests/fixtures/hydradx-*.json`,
+exported with `debug-asset-hub-block.js --fixture --events --pallets=...`), directly and through the SubQuery VM
+bundle. It pins the stock failure, the signed origin, the exact bytes and hash, and that every other v4 extrinsic
+decodes exactly as stock. `manifest-chaintypes.test.js` decodes `17730305-2` through every manifest's bundle.
 
 ~~~bash
 make podman-build && make podman-test-offline

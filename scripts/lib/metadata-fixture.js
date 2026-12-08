@@ -132,7 +132,7 @@ function createIndexerFixture(snapshot, index, deps, { pallets = [] } = {}) {
       parentHash: snapshot.raw.block.header.parentHash, specName: snapshot.runtimeVersion.specName,
       specVersion: snapshot.runtimeVersion.specVersion, extrinsicIndex: index,
       ...(pallets.length ? { retainedPallets: pallets } : {}),
-      note: "Metadata reduced to indexer calls/events and transaction extensions; SCALE type IDs and variant indices preserved. Regenerate with debug-asset-hub-block.js --fixture." },
+      note: `Metadata reduced to indexer calls/events${pallets.length ? ", the retained pallets" : ""} and transaction extensions; SCALE type IDs and variant indices preserved. Regenerate with debug-asset-hub-block.js --fixture.` },
     extrinsic,
     extrinsicHash: new deps.TypeRegistry().hash(Buffer.from(extrinsic.slice(2), "hex")).toHex(),
     ...(events ? { events } : {}),

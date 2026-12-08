@@ -16,7 +16,7 @@
    build-container test does not exercise the chainTypes/mapping VM boundary.
 
 Known cases: [v5 Mortal era on any network](asset-hub-v5.md), [runtime/fee asset compatibility](runtime-compatibility.md),
-[`findMetaCall` `[0, 0]` on a zero-signature signed v4 extrinsic](runtime-compatibility.md#14-zero-signature-signed-v4-extrinsics).
+[`findMetaCall` `[0, 0]` on a zero-signature signed v4 extrinsic](runtime-compatibility.md#17-zero-signature-signed-v4-extrinsics).
 
 ## Full Indexer Replay
 

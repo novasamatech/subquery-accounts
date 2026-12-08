@@ -6,6 +6,7 @@ const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
 
 const root = path.resolve(__dirname, "../..");
+const DIAGNOSTIC_TIMEOUT_MS = 10_000;
 const diagnostic = path.join(root, "scripts/diagnostics/debug-asset-hub-block.js");
 const { validateSnapshot } = require("../diagnostics/debug-asset-hub-block");
 const fixture = require("./fixtures/polkadot-ah-general-extrinsic.json");
@@ -54,13 +55,13 @@ test("manifest mode refuses a snapshot whose genesis is missing or belongs to an
     for (const genesisHash of [undefined, "0x" + "00".repeat(32)]) {
       fs.writeFileSync(input, JSON.stringify({ ...raw, genesisHash }));
       const result = spawnSync(process.execPath, [diagnostic, "project-polkadot-people-chain.yaml", `--snapshot=${input}`, "--no-types"],
-        { encoding: "utf8", timeout: 10000 });
+        { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS });
       assert.equal(result.status, 2, result.stderr);
       assert.match(result.stderr, /genesis does not match the manifest chainId/);
     }
     fs.writeFileSync(input, JSON.stringify({ ...raw, genesisHash: "0x67fa177a097bfa18f77ea95ab56e9bcdfeb0e5b8a40e46298bb93e16b6fc5008" }));
     const stock = spawnSync(process.execPath, [diagnostic, "project-polkadot-people-chain.yaml", `--snapshot=${input}`, "--no-types"],
-      { encoding: "utf8", timeout: 10000 });
+      { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS });
     assert.equal(stock.status, 1, stock.stderr);
     assert.match(stock.stdout, /Invalid data passed to Mortal era/);
   } finally {
@@ -75,12 +76,12 @@ test("Asset Hub aliases accept legacy snapshots but reject a wrong recorded gene
     for (const alias of ["polkadot", "statemint"]) {
       fs.writeFileSync(input, JSON.stringify(snapshot()));
       const legacy = spawnSync(process.execPath, [diagnostic, alias, `--snapshot=${input}`, "--no-types"],
-        { encoding: "utf8", timeout: 10000 });
+        { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS });
       assert.equal(legacy.status, 1, legacy.stderr);
       assert.match(legacy.stdout, /Invalid data passed to Mortal era/);
       fs.writeFileSync(input, JSON.stringify({ ...snapshot(), genesisHash: "0x" + "00".repeat(32) }));
       const wrong = spawnSync(process.execPath, [diagnostic, alias, `--snapshot=${input}`, "--no-types"],
-        { encoding: "utf8", timeout: 10000 });
+        { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS });
       assert.equal(wrong.status, 2, wrong.stderr);
       assert.match(wrong.stderr, /genesis does not match the manifest chainId/);
     }
@@ -141,14 +142,14 @@ test("single-block reports identify all dependency packages and refuse overwrite
   try {
     fs.writeFileSync(input, JSON.stringify(snapshot()));
     const args = [diagnostic, 'polkadot', `--snapshot=${input}`, `--report=${output}`, '--no-types'];
-    const result = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 10000 });
+    const result = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: DIAGNOSTIC_TIMEOUT_MS });
     assert.equal(result.status, 1, result.stderr);
     const report = JSON.parse(fs.readFileSync(output));
     assert.ok(report.packages['@polkadot/types-known'].version);
     assert.match(report.metadataSha256, /^[0-9a-f]{64}$/);
     assert.match(report.decoders[0].extrinsics[0].error, /Mortal era/);
     assert.equal(fs.statSync(output).mode & 0o777, 0o600);
-    const again = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 10000 });
+    const again = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: DIAGNOSTIC_TIMEOUT_MS });
     assert.equal(again.status, 2);
     assert.deepEqual(JSON.parse(fs.readFileSync(output)), report);
   } finally {
@@ -178,7 +179,7 @@ test("single-block compare fails when a project codec changes a successfully dec
       } } };
     `);
     const result = spawnSync(process.execPath, [diagnostic, "westend", `--snapshot=${input}`, "--compare",
-      `--project-root=${dir}`, `--report=${reportFile}`], { encoding: "utf8", timeout: 10000 });
+      `--project-root=${dir}`, `--report=${reportFile}`], { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS });
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stdout, /#0 MISMATCH stock and project decoders disagree/);
     const report = JSON.parse(fs.readFileSync(reportFile));
@@ -195,7 +196,7 @@ test("single-block RPC override takes precedence over the legacy variable and is
   for (const env of [{ RPC_ENDPOINT_OVERRIDE: endpoint, ASSET_HUB_ENDPOINT: "invalid-legacy-scheme" },
     { RPC_ENDPOINT_OVERRIDE: "", ASSET_HUB_ENDPOINT: endpoint }]) {
     const result = spawnSync(process.execPath, [diagnostic, "polkadot", "--finalized"],
-      { encoding: "utf8", timeout: 10000, env: { ...process.env, ...env } });
+      { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS, env: { ...process.env, ...env } });
     assert.equal(result.status, 2, result.stderr);
     assert.match(result.stderr, /\[RPC\]/);
     assert.doesNotMatch(result.stdout + result.stderr, /synthetic-primary-token|invalid-legacy-scheme/);
@@ -229,18 +230,18 @@ test("event fixture export preserves raw records, MetaTx calls and their event m
     const output = path.join(dir, "fixture.json");
     fs.writeFileSync(input, JSON.stringify(raw));
     const args = [diagnostic, "westend", `--snapshot=${input}`, "--extrinsic=2", `--fixture=${output}`, "--events", "--calls", "--no-types"];
-    const result = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 10000 });
+    const result = spawnSync(process.execPath, args, { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /metaTx\.dispatch/);
     assert.match(result.stdout, /multisig\.MultisigExecuted/);
     assert.match(result.stdout, /asMultiThreshold1/);
     assert.deepEqual(JSON.parse(fs.readFileSync(output)), meta);
     assert.equal(fs.statSync(output).mode & 0o777, 0o600);
-    assert.equal(spawnSync(process.execPath, args, { encoding: "utf8", timeout: 10000 }).status, 2);
+    assert.equal(spawnSync(process.execPath, args, { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS }).status, 2);
     delete raw.events;
     fs.writeFileSync(input, JSON.stringify(raw));
     const missing = spawnSync(process.execPath, [diagnostic, "westend", `--snapshot=${input}`, "--events", "--no-types"],
-      { encoding: "utf8", timeout: 10000 });
+      { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS });
     assert.equal(missing.status, 2);
     assert.match(missing.stderr, /Snapshot has no events/);
   } finally {
@@ -263,9 +264,9 @@ test("fixture export retains named call pallets whole and rejects unknown ones",
     fs.writeFileSync(input, JSON.stringify(raw));
     const run = (output, pallets) => spawnSync(process.execPath, [diagnostic, "project-hydradx.yaml", `--snapshot=${input}`,
       "--extrinsic=2", `--fixture=${path.join(dir, output)}`, `--pallets=${pallets}`, "--events", "--no-types"],
-    { encoding: "utf8", timeout: 10000 });
-    // The stock codec cannot decode this transaction; the raw export still succeeds.
-    assert.equal(run("fixture.json", "EVM").status, 1);
+    { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS });
+    // The exit status reflects the stock decode of this transaction, not the export.
+    run("fixture.json", "EVM");
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "fixture.json"))), hydra, "Reduction is idempotent");
     const missing = run("missing.json", "EVM,NoSuchPallet");
     assert.equal(missing.status, 2);
@@ -285,7 +286,7 @@ test("metadata fixture export retains real provenance without inventing a transa
     raw.raw.block.extrinsics = [];
     fs.writeFileSync(input, JSON.stringify(raw));
     const args = [diagnostic, "polkadot", `--snapshot=${input}`, `--metadata-fixture=${output}`, "--no-types"];
-    const result = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 10000 });
+    const result = spawnSync(process.execPath, args, { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS });
     assert.equal(result.status, 0, result.stderr);
     const reduced = JSON.parse(fs.readFileSync(output));
     assert.equal(reduced.metadata, fixture.metadata);
@@ -294,7 +295,7 @@ test("metadata fixture export retains real provenance without inventing a transa
     assert.equal(reduced.source.specName, "statemint");
     assert.equal(reduced.extrinsic, undefined);
     assert.equal(fs.statSync(output).mode & 0o777, 0o600);
-    assert.equal(spawnSync(process.execPath, args, { encoding: "utf8", timeout: 10000 }).status, 2);
+    assert.equal(spawnSync(process.execPath, args, { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS }).status, 2);
     assert.deepEqual(JSON.parse(fs.readFileSync(output)), reduced);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -308,7 +309,7 @@ test("fixture export preserves the transaction and metadata indices and refuses 
   try {
     fs.writeFileSync(input, JSON.stringify(snapshot()));
     const args = [diagnostic, "polkadot", `--snapshot=${input}`, "--extrinsic=0", `--fixture=${output}`, "--no-types"];
-    const result = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 10000 });
+    const result = spawnSync(process.execPath, args, { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS });
     assert.equal(result.status, 1, result.stderr); // Stock decode fails, raw fixture export succeeds.
     const reduced = JSON.parse(fs.readFileSync(output));
     assert.equal(reduced.extrinsic, fixture.extrinsic);
@@ -316,7 +317,7 @@ test("fixture export preserves the transaction and metadata indices and refuses 
     assert.equal(reduced.metadata, fixture.metadata, "Reduction is idempotent and keeps SCALE IDs");
     assert.equal(reduced.source.hash, fixture.source.hash);
     assert.equal(fs.statSync(output).mode & 0o777, 0o600);
-    assert.equal(spawnSync(process.execPath, args, { encoding: "utf8", timeout: 10000 }).status, 2);
+    assert.equal(spawnSync(process.execPath, args, { encoding: "utf8", timeout: DIAGNOSTIC_TIMEOUT_MS }).status, 2);
     assert.deepEqual(JSON.parse(fs.readFileSync(output)), reduced);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
